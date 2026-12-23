@@ -1,0 +1,56 @@
+local Workspace = game:GetService("Workspace")
+
+local TARGET_COLOR = Color3.fromRGB(255, 140, 0) -- Pumpkin orange
+local FILL_TRANSPARENCY = 0.5
+local OUTLINE_TRANSPARENCY = 0
+local HIGHLIGHT_NAME = "LocalPumpinRabbitHighlight"
+
+local function getTarget()
+	local monster = Workspace:WaitForChild("Monster", 15)
+	if not monster then
+		return nil
+	end
+	return monster:WaitForChild("PumpinRabbit", 15)
+end
+
+local function applyHighlight(target: Instance)
+	local existing = target:FindFirstChild(HIGHLIGHT_NAME)
+	if existing and existing:IsA("Highlight") then
+		existing.Adornee = target
+		return existing
+	end
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = HIGHLIGHT_NAME
+	highlight.Adornee = target
+	highlight.FillColor = TARGET_COLOR
+	highlight.FillTransparency = FILL_TRANSPARENCY
+	highlight.OutlineColor = Color3.new(1, 1, 1)
+	highlight.OutlineTransparency = OUTLINE_TRANSPARENCY
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = target
+
+	return highlight
+end
+
+local function setup()
+	local target = getTarget()
+	if not target then
+		warn("Could not find workspace.Monster.PumpinRabbit")
+		return
+	end
+
+	applyHighlight(target)
+
+	-- Re-apply if the highlight is removed or if PumpinRabbit gets replaced under Monster
+	local monster = Workspace:FindFirstChild("Monster")
+	if monster then
+		monster.ChildAdded:Connect(function(child)
+			if child.Name == "PumpinRabbit" then
+				applyHighlight(child)
+			end
+		end)
+	end
+end
+
+setup()
