@@ -1,56 +1,88 @@
 local Workspace = game:GetService("Workspace")
 
-local TARGET_COLOR = Color3.fromRGB(255, 140, 0) -- Pumpkin orange
-local FILL_TRANSPARENCY = 0.5
-local OUTLINE_TRANSPARENCY = 0
-local HIGHLIGHT_NAME = "LocalPumpinRabbitHighlight"
+local REFRESH_INTERVAL = 1
+local HIGHLIGHT_NAME = "LocalMonsterHighlight"
 
-local function getTarget()
-	local monster = Workspace:WaitForChild("Monster", 15)
-	if not monster then
-		return nil
-	end
-	return monster:WaitForChild("PumpinRabbit", 15)
+local DEFAULT_STYLE = {
+	FillColor = Color3.fromRGB(255, 140, 0),
+	OutlineColor = Color3.new(1, 1, 1),
+	FillTransparency = 0.5,
+	OutlineTransparency = 0,
+	DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+}
+
+-- Optional per-monster color overrides
+local NAME_OVERRIDES = {
+	PumpinRabbit = Color3.fromRGB(255, 140, 0),
+	Bon = Color3.fromRGB(160, 90, 255),
+}
+
+local function isHighlightable(instance: Instance): boolean
+	return instance:IsA("Model") or instance:IsA("BasePart")
 end
 
-local function applyHighlight(target: Instance)
+local function ensureHighlight(target: Instance)
+	if not isHighlightable(target) then
+		return
+	end
+
+	local fillColor = NAME_OVERRIDES[target.Name] or DEFAULT_STYLE.FillColor
 	local existing = target:FindFirstChild(HIGHLIGHT_NAME)
+
 	if existing and existing:IsA("Highlight") then
-		existing.Adornee = target
-		return existing
+		if existing.Adornee ~= target then
+			existing.Adornee = target
+		end
+		existing.FillColor = fillColor
+		existing.OutlineColor = DEFAULT_STYLE.OutlineColor
+		existing.FillTransparency = DEFAULT_STYLE.FillTransparency
+		existing.OutlineTransparency = DEFAULT_STYLE.OutlineTransparency
+		existing.DepthMode = DEFAULT_STYLE.DepthMode
+		return
+	end
+
+	if existing then
+		existing:Destroy()
 	end
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = HIGHLIGHT_NAME
 	highlight.Adornee = target
-	highlight.FillColor = TARGET_COLOR
-	highlight.FillTransparency = FILL_TRANSPARENCY
-	highlight.OutlineColor = Color3.new(1, 1, 1)
-	highlight.OutlineTransparency = OUTLINE_TRANSPARENCY
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.FillColor = fillColor
+	highlight.OutlineColor = DEFAULT_STYLE.OutlineColor
+	highlight.FillTransparency = DEFAULT_STYLE.FillTransparency
+	highlight.OutlineTransparency = DEFAULT_STYLE.OutlineTransparency
+	highlight.DepthMode = DEFAULT_STYLE.DepthMode
 	highlight.Parent = target
-
-	return highlight
 end
 
-local function setup()
-	local target = getTarget()
-	if not target then
-		warn("Could not find workspace.Monster.PumpinRabbit")
+local function refreshMonsterFolder()
+	local monsterFolder = Workspace:FindFirstChild("Monster")
+	if not monsterFolder then
 		return
 	end
 
-	applyHighlight(target)
+	for _, child in ipairs(monsterFolder:GetChildren()) do
+		ensureHighlight(child)
+	end
+end
 
-	-- Re-apply if the highlight is removed or if PumpinRabbit gets replaced under Monster
-	local monster = Workspace:FindFirstChild("Monster")
-	if monster then
-		monster.ChildAdded:Connect(function(child)
-			if child.Name == "PumpinRabbit" then
-				applyHighlight(child)
-			end
+local function setup()
+	refreshMonsterFolder()
+
+	local monsterFolder = Workspace:WaitForChild("Monster", 15)
+	if monsterFolder then
+		monsterFolder.ChildAdded:Connect(function(child)
+			ensureHighlight(child)
 		end)
 	end
+
+	task.spawn(function()
+		while true do
+			refreshMonsterFolder()
+			task.wait(REFRESH_INTERVAL)
+		end
+	end)
 end
 
 setup()
